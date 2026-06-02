@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Assistente Anti-Sufoco</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        display: ['Fraunces', 'serif'],
+        sans: ['Outfit', 'sans-serif'],
+      },
+      colors: {
+        ink: '#0b1220',
+        slate2: '#1a2438',
+        slate3: '#243149',
+        mist: '#8ba0bf',
+        emerald2: '#2dd4a7',
+        emeraldDeep: '#0d9b73',
+        amber2: '#f0b429',
+        rose2: '#f0506e',
+      }
+    }
+  }
+}
+</script>
+<style>
+  :root { color-scheme: dark; }
+  * { -webkit-tap-highlight-color: transparent; }
+  body {
+    background:
+      radial-gradient(1100px 600px at 80% -10%, rgba(45,212,167,0.08), transparent 60%),
+      radial-gradient(900px 500px at -10% 20%, rgba(56,98,160,0.12), transparent 55%),
+      #070b14;
+    background-attachment: fixed;
+  }
+  .grain::before {
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:0.035;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .card {
+    background: linear-gradient(160deg, rgba(26,36,56,0.92), rgba(15,22,38,0.92));
+    border: 1px solid rgba(139,160,191,0.12);
+    backdrop-filter: blur(12px);
+  }
+  .glow-emerald { box-shadow: 0 0 0 1px rgba(45,212,167,0.25), 0 12px 40px -12px rgba(45,212,167,0.35); }
+  .glow-amber { box-shadow: 0 0 0 1px rgba(240,180,41,0.3), 0 12px 40px -12px rgba(240,180,41,0.4); }
+  .glow-rose { box-shadow: 0 0 0 1px rgba(240,80,110,0.3), 0 12px 40px -12px rgba(240,80,110,0.45); }
+  input, select { font-size:16px; }
+  input:focus, select:focus { outline:none; border-color: rgba(45,212,167,0.6); box-shadow: 0 0 0 3px rgba(45,212,167,0.12); }
+  .tab-btn.active { color:#2dd4a7; }
+  .tab-btn.active .tab-ico { background: rgba(45,212,167,0.15); transform: translateY(-2px); }
+  @keyframes fadeUp { from { opacity:0; transform: translateY(12px);} to {opacity:1; transform:none;} }
+  .anim { animation: fadeUp .45s cubic-bezier(.2,.7,.3,1) both; }
+  @keyframes pulseGlow { 0%,100%{opacity:.55} 50%{opacity:1} }
+  .pulse { animation: pulseGlow 2s ease-in-out infinite; }
+  .num { font-variant-numeric: tabular-nums; }
+  ::-webkit-scrollbar { width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb { background: rgba(139,160,191,0.2); border-radius:8px; }
+  .check { appearance:none; width:24px; height:24px; border:2px solid rgba(139,160,191,0.35); border-radius:7px; position:relative; cursor:pointer; transition:.2s; flex:none; }
+  .check:checked { background:#2dd4a7; border-color:#2dd4a7; }
+  .check:checked::after { content:"✓"; color:#06281f; font-weight:800; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:14px; }
+</style>
+</head>
+<body class="grain font-sans text-slate-100 min-h-screen pb-28 md:pb-10">
+
+<div class="relative z-10 max-w-3xl mx-auto px-4 pt-6 md:pt-10">
+
+  <!-- HEADER -->
+  <header class="flex items-center justify-between mb-6 anim">
+    <div>
+      <p class="text-emerald2 text-xs font-semibold tracking-[0.25em] uppercase">Sua paz financeira</p>
+      <h1 class="font-display text-3xl md:text-4xl font-600 leading-tight">Anti-Sufoco</h1>
+    </div>
+    <div class="text-right">
+      <p class="text-mist text-xs">Mês de referência</p>
+      <p id="monthLabel" class="font-display text-lg text-slate-200 capitalize">—</p>
+    </div>
+  </header>
+
+  <!-- ===== TAB: DASHBOARD ===== -->
+  <section data-tab="dash" class="tab-content space-y-4">
+    <!-- Termômetro -->
+    <div id="thermo" class="card rounded-3xl p-6 anim">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-mist text-xs uppercase tracking-wider">Termômetro do Sufoco</p>
+          <p id="thermoStatus" class="font-display text-2xl md:text-3xl mt-1">—</p>
+          <p id="thermoMsg" class="text-sm text-mist mt-2 max-w-md leading-relaxed">Cadastre suas receitas e despesas para começar.</p>
+        </div>
+        <div id="thermoOrb" class="w-16 h-16 rounded-full flex-none pulse" style="background:#243149"></div>
+      </div>
+      <div class="mt-5 h-3 rounded-full bg-slate3 overflow-hidden">
+        <div id="thermoBar" class="h-full rounded-full transition-all duration-700" style="width:0%;background:#2dd4a7"></div>
+      </div>
+    </div>
+
+    <!-- Cards principais -->
+    <div class="grid grid-cols-2 gap-3">
+      <div class="card rounded-2xl p-4 anim" style="animation-delay:.05s">
+        <p class="text-mist text-[11px] uppercase tracking-wider">Saldo atual</p>
+        <p id="kSaldo" class="num font-display text-2xl mt-1">R$ 0</p>
+      </div>
+      <div class="card rounded-2xl p-4 anim" style="animation-delay:.1s">
+        <p class="text-mist text-[11px] uppercase tracking-wider">Receitas do mês</p>
+        <p id="kReceitas" class="num font-display text-2xl mt-1 text-emerald2">R$ 0</p>
+      </div>
+      <div class="card rounded-2xl p-4 anim" style="animation-delay:.15s">
+        <p class="text-mist text-[11px] uppercase tracking-wider">Despesas agendadas</p>
+        <p id="kDespesas" class="num font-display text-2xl mt-1 text-rose2">R$ 0</p>
+      </div>
+      <div class="card rounded-2xl p-4 anim" style="animation-delay:.2s">
+        <p class="text-mist text-[11px] uppercase tracking-wider">Previsão fim do mês</p>
+        <p id="kPrev" class="num font-display text-2xl mt-1">R$ 0</p>
+      </div>
+    </div>
+
+    <!-- Saldo atual + margem inputs -->
+    <div class="card rounded-2xl p-5 space-y-4 anim" style="animation-delay:.25s">
+      <div>
+        <label class="text-mist text-xs uppercase tracking-wider">Quanto você tem na conta hoje?</label>
+        <div class="flex items-center gap-2 mt-2">
+          <span class="text-mist text-lg">R$</span>
+          <input id="inSaldo" type="number" inputmode="decimal" placeholder="0,00"
+            class="w-full bg-slate3/60 border border-slate3 rounded-xl px-4 py-3 text-lg num">
+        </div>
+      </div>
+      <div>
+        <label class="text-mist text-xs uppercase tracking-wider">Margem de segurança (alerta de sufoco)</label>
+        <div class="flex items-center gap-2 mt-2">
+          <span class="text-mist text-lg">R$</span>
+          <input id="inMargem" type="number" inputmode="decimal" placeholder="500"
+            class="w-full bg-slate3/60 border border-slate3 rounded-xl px-4 py-3 text-lg num">
+        </div>
+        <p class="text-mist text-xs mt-2">Se a previsão final ficar abaixo disso, o termômetro acende o alerta.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== TAB: FLUXO ===== -->
+  <section data-tab="fluxo" class="tab-content space-y-4 hidden">
+    <div class="card rounded-2xl p-5 anim" id="critDay">
+      <p class="text-mist text-xs uppercase tracking-wider">Calendário da Paz</p>
+      <p id="critText" class="font-display text-lg mt-1 leading-snug">Cadastre vencimentos para descobrir seu dia crítico.</p>
+    </div>
+
+    <!-- Form lançamento -->
+    <div class="card rounded-2xl p-5 anim" style="animation-delay:.05s">
+      <div class="flex gap-2 mb-4">
+        <button onclick="setKind('receita')" id="kindReceita" class="flex-1 py-2.5 rounded-xl text-sm font-semibold border border-emerald2/40 bg-emerald2/15 text-emerald2">+ Receita</button>
+        <button onclick="setKind('despesa')" id="kindDespesa" class="flex-1 py-2.5 rounded-xl text-sm font-semibold border border-slate3 text-mist">– Despesa fixa</button>
+      </div>
+      <div class="space-y-3">
+        <input id="fNome" placeholder="Nome (ex: Salário, Aluguel, Internet)" class="w-full bg-slate3/60 border border-slate3 rounded-xl px-4 py-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="flex items-center gap-2 bg-slate3/60 border border-slate3 rounded-xl px-3">
+            <span class="text-mist">R$</span>
+            <input id="fValor" type="number" inputmode="decimal" placeholder="0,00" class="w-full bg-transparent py-3 num">
+          </div>
+          <div class="flex items-center gap-2 bg-slate3/60 border border-slate3 rounded-xl px-3">
+            <span class="text-mist text-xs">Dia</span>
+            <input id="fDia" type="number" min="1" max="31" inputmode="numeric" placeholder="5" class="w-full bg-transparent py-3 num">
+          </div>
+        </div>
+        <button onclick="addLanc()" class="w-full py-3 rounded-xl bg-emerald2 text-ink font-bold hover:bg-emeraldDeep hover:text-white transition">Adicionar lançamento</button>
+      </div>
+    </div>
+
+    <!-- Listas -->
+    <div class="card rounded-2xl p-5 anim" style="animation-delay:.1s">
+      <h3 class="font-display text-lg text-emerald2 mb-3">Receitas</h3>
+      <div id="listReceitas" class="space-y-2"></div>
+    </div>
+    <div class="card rounded-2xl p-5 anim" style="animation-delay:.15s">
+      <h3 class="font-display text-lg text-rose2 mb-3">Despesas fixas</h3>
+      <div id="listDespesas" class="space-y-2"></div>
+    </div>
+  </section>
+
+  <!-- ===== TAB: GASTOS DIÁRIOS ===== -->
+  <section data-tab="gastos" class="tab-content space-y-4 hidden">
+    <div class="card rounded-3xl p-6 anim">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-mist text-xs uppercase tracking-wider">Teto variável da semana</p>
+          <p id="gTetoLabel" class="num font-display text-2xl mt-1">R$ 0</p>
+        </div>
+        <button onclick="editTeto()" class="text-xs text-emerald2 border border-emerald2/40 rounded-lg px-3 py-1.5">Editar teto</button>
+      </div>
+      <div class="mt-4 flex justify-between text-sm mb-2">
+        <span class="text-mist">Gasto: <b id="gGasto" class="text-slate-100 num">R$ 0</b></span>
+        <span class="text-mist">Resta: <b id="gResta" class="num">R$ 0</b></span>
+      </div>
+      <div class="h-4 rounded-full bg-slate3 overflow-hidden">
+        <div id="gBar" class="h-full rounded-full transition-all duration-500" style="width:0%;background:#2dd4a7"></div>
+      </div>
+      <p id="gAviso" class="text-sm mt-3 text-mist"></p>
+    </div>
+
+    <div class="card rounded-2xl p-5 anim" style="animation-delay:.05s">
+      <p class="text-mist text-xs uppercase tracking-wider mb-3">Lançar gasto rápido</p>
+      <div class="grid grid-cols-4 gap-2 mb-3">
+        <button onclick="quickFill('iFood')" class="py-2 rounded-xl bg-slate3/60 border border-slate3 text-sm">🍔 iFood</button>
+        <button onclick="quickFill('Uber')" class="py-2 rounded-xl bg-slate3/60 border border-slate3 text-sm">🚗 Uber</button>
+        <button onclick="quickFill('Rolê')" class="py-2 rounded-xl bg-slate3/60 border border-slate3 text-sm">🍻 Rolê</button>
+        <button onclick="quickFill('Compras')" class="py-2 rounded-xl bg-slate3/60 border border-slate3 text-sm">🛒 Compras</button>
+      </div>
+      <div class="space-y-3">
+        <input id="dNome" placeholder="O que foi?" class="w-full bg-slate3/60 border border-slate3 rounded-xl px-4 py-3">
+        <div class="flex gap-2">
+          <div class="flex items-center gap-2 bg-slate3/60 border border-slate3 rounded-xl px-3 flex-1">
+            <span class="text-mist">R$</span>
+            <input id="dValor" type="number" inputmode="decimal" placeholder="0,00" class="w-full bg-transparent py-3 num">
+          </div>
+          <button onclick="addGasto()" class="px-6 rounded-xl bg-emerald2 text-ink font-bold hover:bg-emeraldDeep hover:text-white transition">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card rounded-2xl p-5 anim" style="animation-delay:.1s">
+      <h3 class="font-display text-lg mb-3">Gastos desta semana</h3>
+      <div id="listGastos" class="space-y-2"></div>
+    </div>
+  </section>
+
+  <!-- ===== TAB: COLCHÃO ===== -->
+  <section data-tab="colchao" class="tab-content space-y-4 hidden">
+    <div class="card rounded-2xl p-5 anim">
+      <label class="text-mist text-xs uppercase tracking-wider">Quanto você tem guardado hoje?</label>
+      <div class="flex items-center gap-2 mt-2">
+        <span class="text-mist text-lg">R$</span>
+        <input id="inReserva" type="number" inputmode="decimal" placeholder="0,00"
+          class="w-full bg-slate3/60 border border-slate3 rounded-xl px-4 py-3 text-lg num">
+      </div>
+    </div>
+
+    <div id="colchaoCard" class="card rounded-3xl p-6 text-center anim" style="animation-delay:.05s">
+      <p class="text-mist text-xs uppercase tracking-wider">Seu colchão cobre</p>
+      <p id="cMeses" class="font-display text-5xl mt-2 text-emerald2">0</p>
+      <p class="text-mist text-sm">meses de sobrevivência</p>
+      <p id="cDias" class="font-display text-lg mt-4"></p>
+      <p id="cMsg" class="text-sm mt-3 leading-relaxed text-slate-300"></p>
+    </div>
+
+    <div class="card rounded-2xl p-5 anim" style="animation-delay:.1s">
+      <p class="text-mist text-xs uppercase tracking-wider mb-2">Base de cálculo</p>
+      <div class="flex justify-between text-sm py-1"><span class="text-mist">Despesas fixas mensais</span><b id="cDespFixas" class="num">R$ 0</b></div>
+      <p class="text-xs text-mist mt-2">Puxado automaticamente das suas despesas fixas (aba Fluxo de Caixa).</p>
+    </div>
+  </section>
+
+  <!-- ===== TAB: CONFIG ===== -->
+  <section data-tab="config" class="tab-content space-y-4 hidden">
+
+    <!-- SINCRONIZAÇÃO -->
+    <div class="card rounded-2xl p-5 anim">
+      <div class="flex items-center justify-between mb-1">
+        <h3 class="font-display text-lg">Sincronização na nuvem</h3>
+        <span id="syncDot" class="w-2.5 h-2.5 rounded-full" style="background:#243149"></span>
+      </div>
+      <p class="text-mist text-sm mb-4">Use o mesmo <b>código de sala</b> no PC e no celular para sincronizar automaticamente. Sem cadastro.</p>
+
+      <div id="syncOff">
+        <button onclick="createRoom()" class="w-full py-3 rounded-xl bg-emerald2 text-ink font-bold hover:bg-emeraldDeep hover:text-white transition mb-3">✨ Criar nova sala (este aparelho)</button>
+        <p class="text-center text-mist text-xs my-2">— ou —</p>
+        <div class="flex gap-2">
+          <input id="joinCode" placeholder="Colar código de sala existente" class="w-full bg-slate3/60 border border-slate3 rounded-xl px-4 py-3 text-sm font-mono">
+          <button onclick="joinRoom()" class="px-5 rounded-xl border border-emerald2/40 text-emerald2 font-semibold whitespace-nowrap">Entrar</button>
+        </div>
+      </div>
+
+      <div id="syncOn" class="hidden">
+        <div class="bg-slate3/40 rounded-xl p-4 mb-3">
+          <p class="text-mist text-xs uppercase tracking-wider mb-1">Seu código de sala</p>
+          <p id="roomCode" class="font-mono text-sm break-all text-emerald2 mb-3"></p>
+          <div class="flex gap-2">
+            <button onclick="copyCode()" class="flex-1 py-2 rounded-lg bg-slate3 text-sm font-semibold">📋 Copiar código</button>
+            <button onclick="showQR()" class="flex-1 py-2 rounded-lg bg-slate3 text-sm font-semibold">📱 Mostrar QR</button>
+          </div>
+        </div>
+        <div id="qrBox" class="hidden bg-white rounded-xl p-4 mb-3 flex justify-center"></div>
+        <div class="flex items-center justify-between text-sm mb-3">
+          <span id="syncStatus" class="text-mist">Pronto</span>
+          <button onclick="syncNow()" class="text-emerald2 text-xs border border-emerald2/40 rounded-lg px-3 py-1.5">🔄 Sincronizar agora</button>
+        </div>
+        <button onclick="leaveRoom()" class="w-full py-2.5 rounded-xl border border-slate3 text-mist text-sm hover:border-rose2/50 hover:text-rose2 transition">Sair da sala (desconectar)</button>
+      </div>
+
+      <p class="text-amber2/80 text-xs mt-4 leading-relaxed">⚠️ Sem senha: quem tiver o código vê e edita seus dados. Guarde-o como uma chave. Sincronização requer internet.</p>
+    </div>
+
+    <div class="card rounded-2xl p-5 anim" style="animation-delay:.05s">
+      <h3 class="font-display text-lg mb-1">Backup dos dados</h3>
+      <p class="text-mist text-sm mb-4">Seus dados ficam salvos só neste aparelho. Exporte um arquivo JSON para levar do PC ao celular (ou vice-versa).</p>
+      <div class="space-y-3">
+        <button onclick="exportData()" class="w-full py-3 rounded-xl bg-emerald2 text-ink font-bold hover:bg-emeraldDeep hover:text-white transition">⬇ Exportar Backup (JSON)</button>
+        <label class="block w-full py-3 rounded-xl border border-slate3 bg-slate3/40 text-center font-semibold cursor-pointer hover:border-emerald2/50 transition">
+          ⬆ Importar Backup (JSON)
+          <input type="file" accept="application/json,.json" onchange="importData(event)" class="hidden">
+        </label>
+      </div>
+    </div>
+    <div class="card rounded-2xl p-5 anim glow-rose" style="animation-delay:.1s">
+      <h3 class="font-display text-lg mb-1 text-rose2">Zona de perigo</h3>
+      <p class="text-mist text-sm mb-4">Apaga tudo: lançamentos, gastos e configurações. Não tem volta.</p>
+      <button onclick="clearAll()" class="w-full py-3 rounded-xl border border-rose2/50 text-rose2 font-semibold hover:bg-rose2/10 transition">🗑 Limpar todos os dados</button>
+    </div>
+    <p class="text-center text-mist text-xs anim" style="animation-delay:.15s">Assistente Anti-Sufoco · dados locais + sincronização opcional na nuvem</p>
+  </section>
+
+</div>
+
+<!-- ===== NAV ===== -->
+<nav class="fixed bottom-0 inset-x-0 z-20 md:static md:max-w-3xl md:mx-auto md:mt-8 md:mb-6 md:px-4">
+  <div class="card md:rounded-2xl border-t md:border border-slate3/40 px-2 py-2 flex justify-around md:justify-between">
+    <button onclick="goTab('dash')" data-nav="dash" class="tab-btn active flex flex-col items-center gap-1 flex-1 py-1 text-mist transition">
+      <span class="tab-ico w-9 h-9 rounded-xl flex items-center justify-center text-lg transition">📊</span>
+      <span class="text-[10px] font-semibold">Painel</span>
+    </button>
+    <button onclick="goTab('fluxo')" data-nav="fluxo" class="tab-btn flex flex-col items-center gap-1 flex-1 py-1 text-mist transition">
+      <span class="tab-ico w-9 h-9 rounded-xl flex items-center justify-center text-lg transition">📅</span>
+      <span class="text-[10px] font-semibold">Fluxo</span>
+    </button>
+    <button onclick="goTab('gastos')" data-nav="gastos" class="tab-btn flex flex-col items-center gap-1 flex-1 py-1 text-mist transition">
+      <span class="tab-ico w-9 h-9 rounded-xl flex items-center justify-center text-lg transition">💸</span>
+      <span class="text-[10px] font-semibold">Gastos</span>
+    </button>
+    <button onclick="goTab('colchao')" data-nav="colchao" class="tab-btn flex flex-col items-center gap-1 flex-1 py-1 text-mist transition">
+      <span class="tab-ico w-9 h-9 rounded-xl flex items-center justify-center text-lg transition">🛡️</span>
+      <span class="text-[10px] font-semibold">Colchão</span>
+    </button>
+    <button onclick="goTab('config')" data-nav="config" class="tab-btn flex flex-col items-center gap-1 flex-1 py-1 text-mist transition">
+      <span class="tab-ico w-9 h-9 rounded-xl flex items-center justify-center text-lg transition">⚙️</span>
+      <span class="text-[10px] font-semibold">Config</span>
+    </button>
+  </div>
+</nav>
+
+<!-- Toast -->
+<div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl card text-sm font-semibold opacity-0 pointer-events-none transition-all duration-300"></div>
+
+<script>
+const KEY = 'antisufoco_v1';
+let state = {
+  saldo: 0, margem: 500, reserva: 0, tetoSemana: 300, kind: 'receita',
+  receitas: [], despesas: [], gastos: [],
+  _rev: 0, _updated: 0
+};
+let roomId = localStorage.getItem('antisufoco_room') || null;
+let syncing = false;
+let pollTimer = null;
+
+/* ---------- persistência ---------- */
+let pushTimer=null;
+function save(){
+  state._updated = Date.now();
+  localStorage.setItem(KEY, JSON.stringify(state));
+  if(roomId){
+    clearTimeout(pushTimer);
+    pushTimer=setTimeout(pushToCloud, 800); // debounce: agrupa edições rápidas
+  }
+}
+function load(){
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if(d) state = Object.assign(state, d); } catch(e){}
+}
+
+/* ---------- utils ---------- */
+const BRL = n => 'R$ ' + (Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const uid = () => Math.random().toString(36).slice(2,9);
+function toast(msg, ok=true){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.style.color = ok? '#2dd4a7':'#f0506e';
+  t.style.opacity=1;
+  t.classList.remove('pointer-events-none');
+  setTimeout(()=>{t.style.opacity=0;},2200);
+}
+function weekStartKey(){
+  const now=new Date(); const day=now.getDay(); const diff=(day===0?6:day-1);
+  const mon=new Date(now); mon.setHours(0,0,0,0); mon.setDate(now.getDate()-diff);
+  return mon.toISOString().slice(0,10);
+}
+
+/* ---------- navegação ---------- */
+function goTab(tab){
+  document.querySelectorAll('.tab-content').forEach(s=>s.classList.toggle('hidden', s.dataset.tab!==tab));
+  document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active', b.dataset.nav===tab));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ---------- lançamentos fixos ---------- */
+function setKind(k){
+  state.kind=k;
+  document.getElementById('kindReceita').className = 'flex-1 py-2.5 rounded-xl text-sm font-semibold border ' + (k==='receita'?'border-emerald2/40 bg-emerald2/15 text-emerald2':'border-slate3 text-mist');
+  document.getElementById('kindDespesa').className = 'flex-1 py-2.5 rounded-xl text-sm font-semibold border ' + (k==='despesa'?'border-rose2/40 bg-rose2/15 text-rose2':'border-slate3 text-mist');
+}
+function addLanc(){
+  const nome=document.getElementById('fNome').value.trim();
+  const valor=parseFloat(document.getElementById('fValor').value);
+  const dia=parseInt(document.getElementById('fDia').value)||1;
+  if(!nome || !valor || valor<=0){ toast('Preencha nome e valor', false); return; }
+  const item={id:uid(), nome, valor, dia:Math.min(Math.max(dia,1),31), pago:false};
+  if(state.kind==='receita') state.receitas.push(item); else state.despesas.push(item);
+  document.getElementById('fNome').value=''; document.getElementById('fValor').value=''; document.getElementById('fDia').value='';
+  save(); render(); toast('Lançamento adicionado');
+}
+function delLanc(id, tipo){
+  state[tipo]=state[tipo].filter(x=>x.id!==id); save(); render();
+}
+function togglePago(id, tipo){
+  const it=state[tipo].find(x=>x.id===id); if(it){ it.pago=!it.pago; save(); render(); }
+}
+
+function rowLanc(it, tipo){
+  const color = tipo==='receitas'?'text-emerald2':'text-rose2';
+  return `<div class="flex items-center gap-3 bg-slate3/40 rounded-xl px-3 py-2.5">
+    <input type="checkbox" class="check" ${it.pago?'checked':''} onchange="togglePago('${it.id}','${tipo}')">
+    <div class="flex-1 min-w-0">
+      <p class="truncate ${it.pago?'line-through opacity-50':''}">${it.nome}</p>
+      <p class="text-mist text-xs">vence dia ${it.dia}</p>
+    </div>
+    <span class="num font-semibold ${color} ${it.pago?'opacity-50':''}">${BRL(it.valor)}</span>
+    <button onclick="delLanc('${it.id}','${tipo}')" class="text-mist hover:text-rose2 text-lg px-1">×</button>
+  </div>`;
+}
+
+/* ---------- gastos diários ---------- */
+function quickFill(n){ document.getElementById('dNome').value=n; document.getElementById('dValor').focus(); }
+function addGasto(){
+  const nome=document.getElementById('dNome').value.trim()||'Gasto';
+  const valor=parseFloat(document.getElementById('dValor').value);
+  if(!valor||valor<=0){ toast('Informe o valor', false); return; }
+  state.gastos.push({id:uid(), nome, valor, data:new Date().toISOString()});
+  document.getElementById('dNome').value=''; document.getElementById('dValor').value='';
+  save(); render(); toast('Gasto registrado');
+}
+function delGasto(id){ state.gastos=state.gastos.filter(x=>x.id!==id); save(); render(); }
+function editTeto(){
+  const v=prompt('Teto de gasto variável por semana (R$):', state.tetoSemana);
+  if(v!==null){ const n=parseFloat(v); if(!isNaN(n)&&n>=0){ state.tetoSemana=n; save(); render(); } }
+}
+
+/* ---------- config ---------- */
+function exportData(){
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='anti-sufoco-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  a.click(); URL.revokeObjectURL(a.href); toast('Backup exportado');
+}
+function importData(e){
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ const d=JSON.parse(r.result); state=Object.assign({receitas:[],despesas:[],gastos:[]},d); save(); render(); toast('Backup importado!'); }
+  catch(err){ toast('Arquivo inválido', false); } };
+  r.readAsText(f); e.target.value='';
+}
+function clearAll(){
+  if(confirm('Tem certeza? Isso apaga TODOS os dados e não tem como desfazer.')){
+    if(confirm('Última confirmação: apagar tudo mesmo?')){
+      localStorage.removeItem(KEY);
+      state={saldo:0,margem:500,reserva:0,tetoSemana:300,kind:'receita',receitas:[],despesas:[],gastos:[]};
+      render(); toast('Tudo limpo');
+    }
+  }
+}
+
+/* ---------- cálculos & render ---------- */
+function render(){
+  // mês label
+  document.getElementById('monthLabel').textContent =
+    new Date().toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+
+  // inputs refletidos
+  document.getElementById('inSaldo').value = state.saldo||'';
+  document.getElementById('inMargem').value = state.margem||'';
+  document.getElementById('inReserva').value = state.reserva||'';
+
+  const totReceitas = state.receitas.reduce((s,x)=>s+x.valor,0);
+  const totDespesas = state.despesas.reduce((s,x)=>s+x.valor,0);
+  // despesas ainda não pagas reduzem a previsão a partir do saldo atual
+  const despPendentes = state.despesas.filter(x=>!x.pago).reduce((s,x)=>s+x.valor,0);
+  const receitasPend = state.receitas.filter(x=>!x.pago).reduce((s,x)=>s+x.valor,0);
+  const previsao = state.saldo + receitasPend - despPendentes;
+
+  document.getElementById('kSaldo').textContent = BRL(state.saldo);
+  document.getElementById('kReceitas').textContent = BRL(totReceitas);
+  document.getElementById('kDespesas').textContent = BRL(totDespesas);
+  const prevEl=document.getElementById('kPrev');
+  prevEl.textContent = BRL(previsao);
+  prevEl.className='num font-display text-2xl mt-1 '+(previsao<state.margem?'text-rose2':'text-emerald2');
+
+  // termômetro
+  renderThermo(previsao, totReceitas);
+
+  // listas
+  document.getElementById('listReceitas').innerHTML = state.receitas.length
+    ? state.receitas.sort((a,b)=>a.dia-b.dia).map(x=>rowLanc(x,'receitas')).join('')
+    : '<p class="text-mist text-sm">Nenhuma receita cadastrada.</p>';
+  document.getElementById('listDespesas').innerHTML = state.despesas.length
+    ? state.despesas.sort((a,b)=>a.dia-b.dia).map(x=>rowLanc(x,'despesas')).join('')
+    : '<p class="text-mist text-sm">Nenhuma despesa cadastrada.</p>';
+
+  renderCritDay();
+  renderGastos();
+  renderColchao(totDespesas);
+}
+
+function renderThermo(previsao, totReceitas){
+  const orb=document.getElementById('thermoOrb'), bar=document.getElementById('thermoBar');
+  const card=document.getElementById('thermo');
+  const status=document.getElementById('thermoStatus'), msg=document.getElementById('thermoMsg');
+  card.className='card rounded-3xl p-6 anim';
+  if(state.receitas.length===0 && state.despesas.length===0){
+    status.textContent='Aguardando dados'; status.className='font-display text-2xl md:text-3xl mt-1 text-mist';
+    orb.style.background='#243149'; bar.style.width='0%'; bar.style.background='#2dd4a7';
+    msg.textContent='Cadastre suas receitas e despesas para ver seu risco.'; return;
+  }
+  let color, label, text, pct;
+  const folga = previsao - state.margem;
+  if(previsao < state.margem){
+    color='#f0506e'; label='🔴 Risco de Sufoco';
+    text='Risco de Sufoco no fim do mês! Sua previsão está abaixo da margem de segurança. Segure os gastos variáveis e reavalie despesas não essenciais.';
+    pct=20; card.classList.add('glow-rose');
+  } else if(previsao < state.margem*2){
+    color='#f0b429'; label='🟡 Atenção';
+    text='Está apertado, mas sob controle. Você está acima da margem, porém com pouca folga. Evite gastos por impulso esta semana.';
+    pct=60; card.classList.add('glow-amber');
+  } else {
+    color='#2dd4a7'; label='🟢 Tudo sob controle';
+    text='Sua previsão está confortável acima da margem de segurança. Bom momento para reforçar seu colchão de emergência.';
+    pct=100; card.classList.add('glow-emerald');
+  }
+  status.textContent=label; status.className='font-display text-2xl md:text-3xl mt-1';
+  orb.style.background=color; bar.style.background=color; bar.style.width=pct+'%';
+  msg.textContent=text;
+}
+
+function renderCritDay(){
+  const el=document.getElementById('critText');
+  if(state.despesas.length===0){ el.textContent='Cadastre vencimentos para descobrir seu dia crítico.'; return; }
+  // soma despesas por dia; receitas "aliviam" os dias seguintes
+  const dias={};
+  state.despesas.forEach(d=>{ dias[d.dia]=(dias[d.dia]||0)+d.valor; });
+  let critDia=1, critVal=0;
+  for(const [d,v] of Object.entries(dias)){ if(v>critVal){ critVal=v; critDia=+d; } }
+  const recAntes = state.receitas.filter(r=>r.dia<=critDia).reduce((s,r)=>s+r.valor,0);
+  el.innerHTML = `Seu <b class="text-amber2">dia crítico é ${critDia}</b>: sai <b>${BRL(critVal)}</b> em vencimentos concentrados. `+
+    (recAntes>0?`Você terá recebido ${BRL(recAntes)} até lá. `:`Nenhuma receita entra antes desse dia — chegue nele com folga. `)+
+    `Evite compromissos grandes nos dias anteriores.`;
+}
+
+function renderGastos(){
+  const wk=weekStartKey();
+  const semana=state.gastos.filter(g=>g.data.slice(0,10)>=wk);
+  const gasto=semana.reduce((s,g)=>s+g.valor,0);
+  const teto=state.tetoSemana||0;
+  const resta=teto-gasto;
+  const pct=teto>0?Math.min(100,(gasto/teto)*100):0;
+  document.getElementById('gTetoLabel').textContent=BRL(teto);
+  document.getElementById('gGasto').textContent=BRL(gasto);
+  const restaEl=document.getElementById('gResta');
+  restaEl.textContent=BRL(resta);
+  restaEl.className='num '+(resta<0?'text-rose2':'text-emerald2');
+  const bar=document.getElementById('gBar');
+  bar.style.width=pct+'%';
+  bar.style.background = pct>=100?'#f0506e':(pct>=75?'#f0b429':'#2dd4a7');
+  const aviso=document.getElementById('gAviso');
+  if(teto<=0){ aviso.textContent='Defina um teto para acompanhar seus gastos.'; aviso.className='text-sm mt-3 text-mist'; }
+  else if(resta<0){
+    const now=new Date(); const day=now.getDay(); const faltam=(day===0?1:8-day);
+    aviso.innerHTML=`⚠️ Estourou em <b>${BRL(-resta)}</b>. Faltam <b>${faltam} dia(s)</b> para a próxima semana financeira. Tente segurar até lá.`;
+    aviso.className='text-sm mt-3 text-rose2';
+  } else { aviso.innerHTML=`Você ainda pode gastar <b class="text-emerald2">${BRL(resta)}</b> esta semana.`; aviso.className='text-sm mt-3 text-mist'; }
+
+  const lista=document.getElementById('listGastos');
+  lista.innerHTML = semana.length
+    ? semana.slice().reverse().map(g=>`<div class="flex items-center gap-3 bg-slate3/40 rounded-xl px-3 py-2.5">
+        <div class="flex-1 min-w-0"><p class="truncate">${g.nome}</p>
+        <p class="text-mist text-xs">${new Date(g.data).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})}</p></div>
+        <span class="num font-semibold text-rose2">${BRL(g.valor)}</span>
+        <button onclick="delGasto('${g.id}')" class="text-mist hover:text-rose2 text-lg px-1">×</button></div>`).join('')
+    : '<p class="text-mist text-sm">Nenhum gasto nesta semana ainda.</p>';
+}
+
+function renderColchao(totDespesas){
+  document.getElementById('cDespFixas').textContent=BRL(totDespesas);
+  const card=document.getElementById('colchaoCard');
+  const mesesEl=document.getElementById('cMeses'), diasEl=document.getElementById('cDias'), msgEl=document.getElementById('cMsg');
+  if(totDespesas<=0){
+    mesesEl.textContent='—'; diasEl.textContent=''; msgEl.textContent='Cadastre suas despesas fixas para calcular sua sobrevivência.';
+    return;
+  }
+  const meses=state.reserva/totDespesas;
+  const dias=Math.round(meses*30);
+  mesesEl.textContent=meses.toFixed(1).replace('.',',');
+  diasEl.innerHTML=`≈ <b>${dias} dias de paz</b> garantidos se tudo der errado`;
+  let color, msg;
+  if(meses<1){ color='#f0506e'; msg='Seu colchão ainda é fino. Cada real guardado vira mais um dia de tranquilidade — comece pequeno, mas comece.'; }
+  else if(meses<3){ color='#f0b429'; msg='Bom começo! Você já segura um susto. A meta clássica é chegar a 3–6 meses de despesas guardadas.'; }
+  else if(meses<6){ color='#2dd4a7'; msg='Muito bem! Você está na faixa saudável. Continue até completar 6 meses para dormir totalmente tranquilo.'; }
+  else { color='#2dd4a7'; msg='Excelente! Seu colchão é sólido. Você pode pensar em fazer esse dinheiro render mais sem perder liquidez.'; }
+  mesesEl.style.color=color;
+  msgEl.textContent=msg;
+}
+
+/* ---------- input bindings ---------- */
+document.getElementById('inSaldo').addEventListener('input', e=>{ state.saldo=parseFloat(e.target.value)||0; save(); render(); });
+document.getElementById('inMargem').addEventListener('input', e=>{ state.margem=parseFloat(e.target.value)||0; save(); render(); });
+document.getElementById('inReserva').addEventListener('input', e=>{ state.reserva=parseFloat(e.target.value)||0; save(); render(); });
+
+/* ====================================================
+   SINCRONIZAÇÃO NA NUVEM (sem cadastro, via código de sala)
+   Usa jsonblob.com: armazenamento JSON público e gratuito.
+   O "código de sala" é o ID do blob. Quem tem o código, acessa.
+   ==================================================== */
+const CLOUD_BASE = 'https://jsonblob.com/api/jsonBlob';
+
+function cloudFields(){ // o que de fato sincroniza (sem metadados de UI)
+  return {
+    saldo: state.saldo, margem: state.margem, reserva: state.reserva,
+    tetoSemana: state.tetoSemana, receitas: state.receitas,
+    despesas: state.despesas, gastos: state.gastos,
+    _rev: state._rev, _updated: state._updated
+  };
+}
+
+function setSyncUI(){
+  const off=document.getElementById('syncOff'), on=document.getElementById('syncOn');
+  const dot=document.getElementById('syncDot');
+  if(roomId){
+    off.classList.add('hidden'); on.classList.remove('hidden');
+    document.getElementById('roomCode').textContent=roomId;
+    dot.style.background='#2dd4a7';
+  } else {
+    off.classList.remove('hidden'); on.classList.add('hidden');
+    dot.style.background='#243149';
+  }
+}
+function syncMsg(t, ok=true){
+  const el=document.getElementById('syncStatus');
+  if(el){ el.textContent=t; el.className=ok?'text-emerald2':'text-rose2'; }
+}
+
+async function createRoom(){
+  syncMsg('Criando sala…');
+  try {
+    state._rev = 1; state._updated = Date.now();
+    const res = await fetch(CLOUD_BASE, {
+      method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body: JSON.stringify(cloudFields())
+    });
+    if(!res.ok) throw new Error('http '+res.status);
+    // o ID vem no header Location: .../jsonBlob/<id>
+    const loc = res.headers.get('Location') || res.headers.get('location');
+    const id = loc ? loc.split('/').pop() : null;
+    if(!id) throw new Error('sem id');
+    roomId = id;
+    localStorage.setItem('antisufoco_room', roomId);
+    save(); setSyncUI(); startPolling();
+    syncMsg('Sala criada e sincronizada ✓');
+    toast('Sala de sincronização criada!');
+  } catch(e){
+    syncMsg('Falha ao criar sala. Verifique a internet.', false);
+    toast('Não foi possível criar a sala', false);
+  }
+}
+
+async function joinRoom(){
+  const code=document.getElementById('joinCode').value.trim();
+  if(!code){ toast('Cole um código de sala', false); return; }
+  syncMsg('Conectando…');
+  try {
+    const res = await fetch(CLOUD_BASE+'/'+encodeURIComponent(code), {headers:{'Accept':'application/json'}});
+    if(!res.ok) throw new Error('http '+res.status);
+    const data = await res.json();
+    roomId = code;
+    localStorage.setItem('antisufoco_room', roomId);
+    // adota os dados da nuvem (a sala manda)
+    mergeCloud(data, true);
+    setSyncUI(); startPolling();
+    syncMsg('Conectado e sincronizado ✓');
+    toast('Conectado à sala!');
+  } catch(e){
+    syncMsg('Código inválido ou sem conexão.', false);
+    toast('Não foi possível entrar na sala', false);
+  }
+}
+
+function leaveRoom(){
+  if(!confirm('Desconectar deste aparelho? Os dados locais permanecem, mas param de sincronizar.')) return;
+  roomId=null; localStorage.removeItem('antisufoco_room');
+  stopPolling(); setSyncUI(); toast('Desconectado da sala');
+}
+
+async function pushToCloud(){
+  if(!roomId || syncing) return;
+  syncing=true; syncMsg('Enviando…');
+  try {
+    state._rev = (state._rev||0)+1;
+    const res = await fetch(CLOUD_BASE+'/'+roomId, {
+      method:'PUT', headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body: JSON.stringify(cloudFields())
+    });
+    if(!res.ok) throw new Error('http '+res.status);
+    syncMsg('Tudo sincronizado ✓');
+  } catch(e){
+    syncMsg('Sem conexão — salvo localmente.', false);
+  } finally { syncing=false; }
+}
+
+async function pullFromCloud(silent){
+  if(!roomId || syncing) return;
+  try {
+    const res = await fetch(CLOUD_BASE+'/'+roomId, {headers:{'Accept':'application/json'}, cache:'no-store'});
+    if(!res.ok) throw new Error('http '+res.status);
+    const data = await res.json();
+    mergeCloud(data, false);
+    if(!silent) syncMsg('Atualizado da nuvem ✓');
+  } catch(e){
+    if(!silent) syncMsg('Falha ao buscar dados.', false);
+  }
+}
+
+/* resolução de conflito: vence a versão mais recente (_updated maior) */
+function mergeCloud(data, force){
+  if(!data || typeof data!=='object') return;
+  const remoteUpd = data._updated||0, localUpd = state._updated||0;
+  if(force || remoteUpd > localUpd){
+    state.saldo=data.saldo??state.saldo;
+    state.margem=data.margem??state.margem;
+    state.reserva=data.reserva??state.reserva;
+    state.tetoSemana=data.tetoSemana??state.tetoSemana;
+    state.receitas=Array.isArray(data.receitas)?data.receitas:state.receitas;
+    state.despesas=Array.isArray(data.despesas)?data.despesas:state.despesas;
+    state.gastos=Array.isArray(data.gastos)?data.gastos:state.gastos;
+    state._rev=data._rev||state._rev;
+    state._updated=remoteUpd||state._updated;
+    localStorage.setItem(KEY, JSON.stringify(state));
+    render();
+  }
+}
+
+function syncNow(){ pullFromCloud(false).then(()=>pushToCloud()); }
+
+function startPolling(){
+  stopPolling();
+  // busca atualizações a cada 8s (sincronização "automática")
+  pollTimer=setInterval(()=>pullFromCloud(true), 8000);
+}
+function stopPolling(){ if(pollTimer){ clearInterval(pollTimer); pollTimer=null; } }
+
+function copyCode(){
+  navigator.clipboard?.writeText(roomId).then(
+    ()=>toast('Código copiado!'),
+    ()=>toast('Copie manualmente', false)
+  );
+}
+function showQR(){
+  const box=document.getElementById('qrBox');
+  box.classList.toggle('hidden');
+  if(!box.classList.contains('hidden') && !box.dataset.done){
+    try { new QRCode(box, {text:roomId, width:180, height:180, correctLevel:QRCode.CorrectLevel.M}); box.dataset.done='1'; }
+    catch(e){ box.innerHTML='<p class="text-ink text-xs p-2">QR indisponível — use o código copiado.</p>'; }
+  }
+}
+
+
+load();
+setKind(state.kind);
+render();
+setSyncUI();
+if(roomId){ pullFromCloud(true); startPolling(); }
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && roomId) pullFromCloud(true); });
+</script>
+</body>
+</html>
